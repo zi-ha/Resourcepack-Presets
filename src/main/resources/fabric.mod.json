@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "resource-pack-presets",
+  "version": "${version}",
+  "name": "Resource Pack Presets",
+  "description": "Save and apply up to three resource pack presets (with full ordering) inside the vanilla resource pack screen.",
+  "authors": [
+    "wuzih"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.rppresets.ResourcePackPresetsClient"
+    ]
+  },
+  "mixins": [
+    "resource-pack-presets.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.11"
+  }
+}

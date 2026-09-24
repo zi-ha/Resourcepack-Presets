@@ -1,0 +1,6 @@
+{
+  "resource-pack-presets.save": "保存",
+  "resource-pack-presets.apply": "应用",
+  "resource-pack-presets.slot.empty": "预设 %d（空）",
+  "resource-pack-presets.slot.packs": "预设 %d（%s 个）"
+}

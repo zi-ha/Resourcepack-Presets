@@ -1,0 +1,6 @@
+{
+  "resource-pack-presets.save": "Save",
+  "resource-pack-presets.apply": "Apply",
+  "resource-pack-presets.slot.empty": "Preset %d (empty)",
+  "resource-pack-presets.slot.packs": "Preset %d (%s packs)"
+}
