@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom' version '1.18.2'
 }
 
-version = '1.0.1'
+version = '1.0.2'
 group = 'com.rppresets'
 
 base {
@@ -10,6 +10,8 @@ base {
 }
 
 repositories {
+    // 国内镜像优先，缺失时回落到 Maven Central
+    maven { url = 'https://maven.aliyun.com/repository/public' }
     mavenCentral()
 }
 
