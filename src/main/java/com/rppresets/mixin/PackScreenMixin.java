@@ -2,6 +2,8 @@ package com.rppresets.mixin;
 
 import com.rppresets.Preset;
 import com.rppresets.PresetStore;
+import com.rppresets.compat.PackCompat;
+import com.rppresets.compat.WidgetCompat;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.screen.pack.ResourcePackOrganizer;
@@ -80,10 +82,12 @@ public abstract class PackScreenMixin extends Screen {
         // The selector row and the button row (58px + 4px gap + 58px = 120px)
         // share the same left/right edges.
         int right = this.width - 8;
-        this.rppresets$presetCycle = CyclingButtonWidget.<Integer>builder(this::rppresets$slotLabel, this.rppresets$detectCurrentSlot())
-                .values(0, 1, 2)
-                .omitKeyText()
-                .build(right - 120, 3, 120, 20, Text.empty(), (button, value) -> this.rppresets$updateButtons());
+        this.rppresets$presetCycle = WidgetCompat.presetCycle(
+                this::rppresets$slotLabel,
+                this.rppresets$detectCurrentSlot(),
+                List.of(0, 1, 2),
+                right - 120, 3, 120, 20,
+                (button, value) -> this.rppresets$updateButtons());
         this.rppresets$saveButton = ButtonWidget.builder(
                         Text.translatable("resource-pack-presets.save"), button -> this.rppresets$save())
                 .dimensions(right - 120, 25, 58, 20)
@@ -102,9 +106,15 @@ public abstract class PackScreenMixin extends Screen {
      * Keeps the selector honest while the screen is open: whenever the game
      * rebuilds its pack lists (enable/disable, move up/down), the shown slot is
      * recomputed. Runs once during init too, before the widgets exist.
+     *
+     * <p>{@code updatePackLists} gained a parameter in 1.21.9, and
+     * {@code ResourcePackOrganizer.AbstractPack} is private on 1.20.4, so the handler
+     * deliberately declares no target arguments — Mixin passes only what the handler
+     * asks for. {@code require = 0} keeps this purely cosmetic hook from ever taking
+     * the game down if a future version moves it.
      */
-    @Inject(method = "updatePackLists", at = @At("TAIL"))
-    private void rppresets$onPackListsUpdated(ResourcePackOrganizer.AbstractPack focused, CallbackInfo ci) {
+    @Inject(method = "updatePackLists", at = @At("TAIL"), require = 0)
+    private void rppresets$onPackListsUpdated(CallbackInfo ci) {
         this.rppresets$syncDisplayedSlot();
     }
 
@@ -205,7 +215,7 @@ public abstract class PackScreenMixin extends Screen {
                 // in the preset is harmless — it just must not break matching.
                 continue;
             }
-            if (profile != null && (profile.isPinned() || profile.isRequired())) {
+            if (profile != null && PackCompat.isFixed(profile)) {
                 continue;
             }
             result.add(id);

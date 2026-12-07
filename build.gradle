@@ -2,8 +2,44 @@ plugins {
     id 'fabric-loom' version '1.18.2'
 }
 
-version = '1.0.2'
 group = 'com.rppresets'
+
+// ---------------------------------------------------------------------------
+// Supported Minecraft versions.
+//
+// `-Pmc=<version>` picks one; the default keeps the plain `./gradlew build`
+// working. `compat` selects which src/compat/<name>/java tree is compiled in
+// (see PackCompat) and `java` is the bytecode level / mixin compatibility level.
+// ---------------------------------------------------------------------------
+def SUPPORTED = [
+        '1.20.4' : [yarn: '1.20.4+build.3', java: 17, compat: '1.20.4'],
+        '1.20.5' : [yarn: '1.20.5+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.20.6' : [yarn: '1.20.6+build.3', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21'   : [yarn: '1.21+build.9', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.1' : [yarn: '1.21.1+build.3', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.2' : [yarn: '1.21.2+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.3' : [yarn: '1.21.3+build.2', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.4' : [yarn: '1.21.4+build.8', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.5' : [yarn: '1.21.5+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.6' : [yarn: '1.21.6+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.7' : [yarn: '1.21.7+build.8', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.8' : [yarn: '1.21.8+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.9' : [yarn: '1.21.9+build.1', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.10': [yarn: '1.21.10+build.3', java: 21, compat: '1.20.5-1.21.10'],
+        '1.21.11': [yarn: '1.21.11+build.6', java: 21, compat: '1.21.11'],
+]
+
+def MOD_VERSION = project.mod_version
+def LOADER_VERSION = project.loader_version
+
+def mc = (findProperty('mc') ?: '1.21.11').toString()
+def target = SUPPORTED[mc]
+if (target == null) {
+    throw new GradleException("Unsupported -Pmc=${mc}. Supported: ${SUPPORTED.keySet().join(', ')}")
+}
+
+// Produces resource-pack-presets-<mod version>+<mc version>.jar
+version = "${MOD_VERSION}+${mc}"
 
 base {
     archivesName = 'resource-pack-presets'
@@ -15,25 +51,43 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    main {
+        java {
+            // Only one of the two compat trees is compiled in; they both declare
+            // com.rppresets.compat.PackCompat.
+            srcDirs = ['src/main/java', "src/compat/${target.compat}/java"]
+        }
+    }
+}
+
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings "net.fabricmc:yarn:${target.yarn}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${LOADER_VERSION}"
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.toVersion(target.java)
+    targetCompatibility = JavaVersion.toVersion(target.java)
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = target.java
 }
 
 processResources {
-    inputs.property 'version', project.version
+    def tokens = [
+            version       : project.version,
+            mc            : mc,
+            mixinJavaLevel: "JAVA_${target.java}",
+    ]
+    inputs.properties tokens
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+        expand tokens
+    }
+    filesMatching('resource-pack-presets.mixins.json') {
+        expand tokens
     }
 }

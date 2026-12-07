@@ -3,7 +3,7 @@
 一个 Fabric 客户端 mod：在**原版资源包界面**里直接保存和应用最多 3 个资源包预设，
 完整还原每个预设中资源包的启用状态与顺序。
 
-- Minecraft：**1.21.11**
+- Minecraft：**1.20.4 ~ 1.21.11**（每个版本单独一个 jar，文件名带 MC 版本号）
 - Fabric Loader：≥ 0.17.0（不需要 Fabric API）
 - 只是一个客户端 mod，纯 mixin 实现，不修改/不重建任何原版窗口
 
@@ -58,11 +58,32 @@
 ## 构建
 
 ```bash
-./gradlew build        # 产物在 build/libs/resource-pack-presets-<版本>.jar
+./gradlew build                  # 默认 1.21.11
+./gradlew build -Pmc=1.20.4      # 指定 Minecraft 版本
 ```
 
-需要 JDK 25 来运行 Gradle（Fabric Loom 1.18 的要求），编译产物目标为 Java 21。
-Gradle wrapper 的下载地址已指向腾讯镜像，国内环境无需代理。
+产物在 `build/libs/resource-pack-presets-<mod 版本>+<MC 版本>.jar`。
+
+需要 JDK 25 来运行 Gradle（Fabric Loom 1.18 的要求）；1.20.4 的产物目标为
+Java 17，其余为 Java 21。Gradle wrapper 的下载地址已指向腾讯镜像，国内环境无需代理。
+
+支持的版本与各自用到的 Yarn 映射都固定在 `build.gradle` 的 `SUPPORTED` 表里，
+加新版本只需要在那里加一行。
+
+## 多版本适配
+
+同一份源码覆盖 1.20.4 ~ 1.21.11，版本相关的差异全部隔离在 `src/compat/` 下，
+构建时按 `-Pmc` 只编译其中一个目录（每个目录都提供 `PackCompat` 与 `WidgetCompat`）：
+
+| 目录 | 适用版本 | 差异 |
+|---|---|---|
+| `src/compat/1.20.4` | 1.20.4 | `ResourcePackProfile#isRequired()` 还不存在；`CyclingButtonWidget.builder` 只有单参数重载 |
+| `src/compat/1.20.5-1.21.10` | 1.20.5 ~ 1.21.10 | `isRequired()` 可用；`builder` 仍是单参数重载，初始值用 `setValue` 补上 |
+| `src/compat/1.21.11` | 1.21.11 | `builder` 改成双参数重载，`initially()` 被移除 |
+
+另外 `PackScreen#updatePackLists` 在 1.21.9 才多出一个参数，
+而 `ResourcePackOrganizer.AbstractPack` 在 1.20.4 是 private，
+所以注入的回调刻意不声明任何目标方法参数（Mixin 只会传入回调声明了的参数）。
 
 ## 许可
 
@@ -78,6 +99,10 @@ src/main/java/com/rppresets/
 └── mixin/
     ├── PackScreenMixin.java         # 界面注入 + 保存/应用逻辑
     └── ResourcePackOrganizerAccessor.java  # 暴露 organizer 的启用列表
+
+src/compat/<时代>/java/com/rppresets/compat/
+├── PackCompat.java                  # ResourcePackProfile 的版本差异
+└── WidgetCompat.java                # CyclingButtonWidget.builder 的版本差异
 ```
 
 保存/应用都走原版链路：`organizer`（界面状态）→ `apply()` → 写回
