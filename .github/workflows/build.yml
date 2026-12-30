@@ -55,6 +55,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The repo points the wrapper at a China mirror; GitHub runners get the
+      # official distribution instead (the mirror bot-blocks non-browser downloads).
+      - name: Use official Gradle distribution
+        run: sed -i 's#mirrors.cloud.tencent.com/gradle/#services.gradle.org/distributions/#' gradle/wrapper/gradle-wrapper.properties
+
       - name: Build
         run: ./gradlew build -Pmc=${{ matrix.mc }} --console=plain
 
