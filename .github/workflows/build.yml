@@ -19,7 +19,7 @@ jobs:
     name: MC ${{ matrix.mc }}
     runs-on: ubuntu-latest
     strategy:
-      # One broken version must not hide the other fourteen.
+      # One broken version must not hide the others.
       fail-fast: false
       matrix:
         mc:
@@ -38,6 +38,10 @@ jobs:
           - '1.21.9'
           - '1.21.10'
           - '1.21.11'
+          - '26.1'
+          - '26.2'
+          - '26.3'
+          - '26.4'
     steps:
       - uses: actions/checkout@v4
 

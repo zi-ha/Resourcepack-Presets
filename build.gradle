@@ -1,5 +1,10 @@
 plugins {
-    id 'fabric-loom' version '1.18.2'
+    // One Loom artifact provides both plugin ids: `net.fabricmc.fabric-loom` for
+    // unobfuscated Minecraft (26.1+) and `net.fabricmc.fabric-loom-remap` for
+    // Yarn-mapped Minecraft (1.21.11 and older). Only one of them is applied below,
+    // depending on -Pmc.
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.2' apply false
 }
 
 group = 'com.rppresets'
@@ -10,6 +15,9 @@ group = 'com.rppresets'
 // `-Pmc=<version>` picks one; the default keeps the plain `./gradlew build`
 // working. `compat` selects which src/compat/<name>/java tree is compiled in
 // (see PackCompat) and `java` is the bytecode level / mixin compatibility level.
+// `mojang = true` marks the unobfuscated versions (26.1+): no Yarn mappings,
+// built against Mojang's own names with the non-remapping Loom plugin, and the
+// version-specific mixins are compiled from src/mc26/java instead of src/legacy/java.
 // ---------------------------------------------------------------------------
 def SUPPORTED = [
         '1.20.4' : [yarn: '1.20.4+build.3', java: 17, compat: '1.20.4'],
@@ -27,15 +35,26 @@ def SUPPORTED = [
         '1.21.9' : [yarn: '1.21.9+build.1', java: 21, compat: '1.20.5-1.21.10'],
         '1.21.10': [yarn: '1.21.10+build.3', java: 21, compat: '1.20.5-1.21.10'],
         '1.21.11': [yarn: '1.21.11+build.6', java: 21, compat: '1.21.11'],
+        '26.1'   : [java: 25, compat: '26.1', mojang: true],
+        '26.2'   : [java: 25, compat: '26.1', mojang: true],
+        '26.3'   : [java: 25, compat: '26.1', mojang: true],
+        '26.4'   : [java: 25, compat: '26.1', mojang: true],
 ]
 
 def MOD_VERSION = project.mod_version
 def LOADER_VERSION = project.loader_version
 
-def mc = (findProperty('mc') ?: '1.21.11').toString()
+def mc = (findProperty('mc') ?: '26.4').toString()
 def target = SUPPORTED[mc]
 if (target == null) {
     throw new GradleException("Unsupported -Pmc=${mc}. Supported: ${SUPPORTED.keySet().join(', ')}")
+}
+def modern = target.mojang == true
+
+if (modern) {
+    apply plugin: 'net.fabricmc.fabric-loom'
+} else {
+    apply plugin: 'net.fabricmc.fabric-loom-remap'
 }
 
 // Produces resource-pack-presets-<mod version>+<mc version>.jar
@@ -54,17 +73,27 @@ repositories {
 sourceSets {
     main {
         java {
-            // Only one of the two compat trees is compiled in; they both declare
-            // com.rppresets.compat.PackCompat.
-            srcDirs = ['src/main/java', "src/compat/${target.compat}/java"]
+            if (modern) {
+                // 26.1+ is unobfuscated: the Yarn-named mixins in src/legacy/java do
+                // not exist there, src/mc26/java holds the Mojang-named equivalents.
+                srcDirs = ['src/common/java', 'src/mc26/java', "src/compat/${target.compat}/java"]
+            } else {
+                srcDirs = ['src/common/java', 'src/legacy/java', "src/compat/${target.compat}/java"]
+            }
         }
     }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${mc}"
-    mappings "net.fabricmc:yarn:${target.yarn}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${LOADER_VERSION}"
+    if (modern) {
+        // Unobfuscated Minecraft: there are no mappings, and loader/mod
+        // dependencies are plain `implementation` (nothing is remapped).
+        implementation "net.fabricmc:fabric-loader:${LOADER_VERSION}"
+    } else {
+        mappings "net.fabricmc:yarn:${target.yarn}:v2"
+        modImplementation "net.fabricmc:fabric-loader:${LOADER_VERSION}"
+    }
 }
 
 java {
@@ -77,11 +106,24 @@ tasks.withType(JavaCompile).configureEach {
     options.release = target.java
 }
 
+// Version metadata written into fabric.mod.json / the mixin config.
+def mcDep = mc
+def accessorMixin = 'ResourcePackOrganizerAccessor'
+if (modern) {
+    // Accept patch releases of the same minor line (26.4 also matches 26.4.1).
+    def parts = mc.tokenize('.')
+    mcDep = ">=${mc} <${parts[0]}.${(parts[1] as int) + 1}"
+    accessorMixin = 'PackSelectionModelAccessor'
+}
+
 processResources {
     def tokens = [
             version       : project.version,
             mc            : mc,
+            mcDep         : mcDep,
+            javaLevel     : target.java,
             mixinJavaLevel: "JAVA_${target.java}",
+            accessorMixin : accessorMixin,
     ]
     inputs.properties tokens
     filesMatching('fabric.mod.json') {

@@ -19,6 +19,7 @@
   ],
   "depends": {
     "fabricloader": ">=0.17.0",
-    "minecraft": "${mc}"
+    "minecraft": "${mcDep}",
+    "java": ">=${javaLevel}"
   }
 }

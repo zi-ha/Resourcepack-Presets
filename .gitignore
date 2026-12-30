@@ -2,6 +2,9 @@
 .gradle/
 build/
 
+# 本地编译出的成品 jar（build/libs 的副本，不入库）
+dist/
+
 # 本地解压的 Gradle 发行版（不入库）
 .gradle-dist/
 

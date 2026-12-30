@@ -5,7 +5,7 @@
   "compatibilityLevel": "${mixinJavaLevel}",
   "client": [
     "PackScreenMixin",
-    "ResourcePackOrganizerAccessor"
+    "${accessorMixin}"
   ],
   "injectors": {
     "defaultRequire": 1
